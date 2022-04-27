@@ -1,7 +1,5 @@
 Pilot引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.com/)中的分层架构。
 
-以下括号中的英文代码块对应工程中的文件夹或者文件名。
-
 对应分为平台层`platform`、核心层`core`、资源层`resource`、功能层`function`。
 
 # 平台层 `platform`
@@ -16,7 +14,7 @@ Pilot引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.co
 
 目前包括：
 * 数学库 `math`
-* 反射系统 `meta`
+* 元数据系统 `meta`
 * 日志系统 `log`
 * 单例模板 `public_singleton`
 * 色彩 `color`
