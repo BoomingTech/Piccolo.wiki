@@ -82,8 +82,10 @@ namespace Pilot
         META(Enable) // 属性加入反射白名单
         Reflection::ReflectionPtr<Geometry> m_geometry; // 反射指针
 
-        // 防止内存泄漏
-        ~RigidBodyShape() { PILOT_REFLECTION_DELETE(m_geometry); }
+        RigidBodyShape() = default;
+        RigidBodyShape(const RigidBodyShape& res);
+
+        ~RigidBodyShape();
     };
 
     REFLECTION_TYPE(RigidBodyComponentRes)
@@ -276,28 +278,32 @@ AssetManager::getInstance().loadAsset(resource_url, resource);
 
 注意使用反射指针时，需要首先使用 `getTypeName()` 检查子类类型，然后静态转换为子类指针访问。建议维护一个运行时的枚举类型，避免每次使用字符串比较检查子类类型。另外，引擎中也不建议使用C++编译器提供的运行时类型推断（RTTI），性能比较低下。
 
-目前Pilot引擎资产数据没有统一生命周期管理，因此运行时 `tick` 中如果需要访问资产数据，建议在 `compoenent` 初始化时深度拷贝。拷贝一份资产数据的好处是，可以反射拷贝的资产数据结构，方便编辑器中对数据实时改动以及后续实现保存功能。对应地，析构函数中需要注意对应释放深度拷贝的内存。
+目前Pilot引擎资产数据没有统一生命周期管理，因此运行时 `tick` 中如果需要访问资产数据，建议在 `component` 初始化时深度拷贝。拷贝一份资产数据的好处是，可以反射拷贝的资产数据结构，方便编辑器中对数据实时改动以及后续实现保存功能。对应地，析构函数中需要注意对应释放深度拷贝的内存。
 
-可参考 `camera.cpp` 中 `CameraComponentRes` 的拷贝构造函数和析构函数。
+可参考 `motor.cpp` 中 `MotorComponentRes` 的拷贝构造函数和析构函数。
 
-文件：`engine/source/runtime/resource/res_type/components/camera.cpp`
+文件：`engine/source/runtime/resource/res_type/components/motor.cpp`
 ``` cpp
-CameraComponentRes::CameraComponentRes(const CameraComponentRes& res)
+MotorComponentRes::MotorComponentRes(const MotorComponentRes& res) :
+    m_move_speed(res.m_move_speed), m_jump_height(res.m_jump_height),
+    m_max_move_speed_ratio(res.m_max_move_speed_ratio), m_max_sprint_speed_ratio(res.m_max_sprint_speed_ratio),
+    m_move_acceleration(res.m_move_acceleration), m_sprint_acceleration(res.m_sprint_acceleration)
 {
-    const std::string& camera_type_name = res.m_parameter.getTypeName();
-    if (camera_type_name == "FirstPersonCameraParameter")
+    if (res.m_controller_config.getTypeName() == "PhysicsControllerConfig")
     {
-    	m_parameter = PILOT_REFLECTION_NEW(FirstPersonCameraParameter);
-    	*static_cast<FirstPersonCameraParameter*>(m_parameter) =
-    		*static_cast<FirstPersonCameraParameter*>(res.m_parameter.getPtr());
+        m_controller_config = PILOT_REFLECTION_NEW(PhysicsControllerConfig);
+        PILOT_REFLECTION_DEEP_COPY(PhysicsControllerConfig, m_controller_config, res.m_controller_config);
+
+        m_controller_type = ControllerType::physics;
     }
-    ...
+    else if (res.m_controller_config != nullptr)
+    {
+        m_controller_type = ControllerType::invalid;
+        LOG_ERROR("invalid controller type, not able to move");
+    }
 }
 
-CameraComponentRes::~CameraComponentRes()
-{
-    PILOT_REFLECTION_DELETE(m_parameter);
-}
+MotorComponentRes::~MotorComponentRes() { PILOT_REFLECTION_DELETE(m_controller_config); }
 ```
 
 # C. 组件在引擎中注册
