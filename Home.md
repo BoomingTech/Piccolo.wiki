@@ -3,6 +3,7 @@
 在这里你可以找到：
 
 * [Pilot引擎架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)
+* [Pilot引擎添加新功能指南](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E6%B7%BB%E5%8A%A0%E6%96%B0%E5%8A%9F%E8%83%BD%E6%8C%87%E5%8D%97)
 
 未来我们还会加入：
 * Pilot引擎功能说明
