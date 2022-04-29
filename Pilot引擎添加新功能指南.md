@@ -1,6 +1,6 @@
 # A. 前言
 
-参考运行时架构文档，确定新功能应该属于引擎的哪一层。
+参考[Pilot引擎架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)，确定新功能应该属于引擎的哪一层。
 
 比如要优化json数据加载太慢的问题，则需要工具层加入资产序列化工具，将原始资产转换为二进制资产；资源层加入对应的从二进制资产加载以及反序列化构建对应数据对象功能。
 
@@ -46,7 +46,7 @@
 * `Enable` 表示将该属性加入白名单。
 * `Disable` 表示将该属性加入黑名单。
 
-文件：`rigid_body.h`
+文件：`engine/source/runtime/resource/res_type/components/rigid_body.h`
 ``` cpp
 #pragma once
 
@@ -99,7 +99,7 @@ namespace Pilot
 } // namespace Pilot
 ```
 
-文件：`basic_shape.h`
+文件：`engine/source/runtime/resource/res_type/data/basic_shape.h`
 ``` cpp
 #pragma once
 #include "runtime/core/math/vector3.h"
@@ -183,7 +183,7 @@ namespace Pilot
     * `sky` 天空盒贴图
   * `world` 世界
 
-如Pilot引擎运行时架构文档所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构， 因此资产数据组织也是这样的层级关系。
+如[Pilot引擎架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构， 因此资产数据组织也是这样的层级关系。
 
 `world` 目录下存放世界资产文件，世界资产文件引用下属关卡资产文件。
 
@@ -193,7 +193,7 @@ namespace Pilot
 
 如场景中墙体的GO定义资产文件 `asset\objects\environment\wall\wall.object.json` 中的物理碰撞组件，`asset/objects/environment/wall/components/rigid_body/wall.rigid_body.component.json`就是组件说明文件。`type_name` JSON数据值 为组件运行时数据结构标识符，如 `*.rigid_body.component.json` 对应的组件运行时数据结构为 `RigidBodyComponent`。`component` JSON数据值 为实际的组件资产文件路径。
 
-文件：`wall.rigid_body.component.json`
+文件：`engine/asset/objects/environment/wall/components/rigid_body/wall.rigid_body.component.json`
 ``` json
 {
   "type_name": "RigidBodyComponent",
@@ -209,7 +209,7 @@ namespace Pilot
 下面继续以上文中物理碰撞组件为例，讲解组件资产中的数据组织。
 注意与上文 `rigid_body.h` 头文件中的对应。
 
-文件：`asset\objects\environment\wall\components\rigid_body\wall.rigid_body.json`
+文件：`engine/asset/objects/environment/wall/components/rigid_body/wall.rigid_body.json`
 ``` json
 {
   // 碰撞几何形状数组 std::vector<RigidBodyShape> m_shapes;
@@ -276,10 +276,11 @@ AssetManager::getInstance().loadAsset(resource_url, resource);
 
 注意使用反射指针时，需要首先使用 `getTypeName()` 检查子类类型，然后静态转换为子类指针访问。建议维护一个运行时的枚举类型，避免每次使用字符串比较检查子类类型。另外，引擎中也不建议使用C++编译器提供的运行时类型推断（RTTI），性能比较低下。
 
-目前Pilot引擎资产数据没有统一生命周期管理，因此运行时 `tick` 中如果需要访问资产数据，建议在 `compoenent` 初始化时深度拷贝。拷贝一份资产数据的好处是，可以反射拷贝的资产数据结构，方便编辑器中对数据实时改动以及后续实现保存功能。
+目前Pilot引擎资产数据没有统一生命周期管理，因此运行时 `tick` 中如果需要访问资产数据，建议在 `compoenent` 初始化时深度拷贝。拷贝一份资产数据的好处是，可以反射拷贝的资产数据结构，方便编辑器中对数据实时改动以及后续实现保存功能。对应地，析构函数中需要注意对应释放深度拷贝的内存。
 
-可参考 `camera.cpp` 中 `CameraComponentRes` 的拷贝构造函数。析构函数中需要注意对应释放深度拷贝的内存。
-文件：`camera.cpp`
+可参考 `camera.cpp` 中 `CameraComponentRes` 的拷贝构造函数和析构函数。
+
+文件：`engine/source/runtime/resource/res_type/components/camera.cpp`
 ``` cpp
 CameraComponentRes::CameraComponentRes(const CameraComponentRes& res)
 {
@@ -314,7 +315,8 @@ void AssetManager::initialize()
 # D. 组件实现
 ## 1. 接口实现
 所有的组件运行时数据类型都应继承自 `Component` 类，定义如下段代码所示。
-文件：`component.h`
+
+文件：`engine/source/runtime/function/framework/component/component.h`
 ``` cpp
 #pragma once
 #include "runtime/core/meta/reflection/reflection.h"
