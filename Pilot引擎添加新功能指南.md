@@ -1,6 +1,6 @@
 # A. 前言
 
-参考[Pilot引擎架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)，确定新功能应该属于引擎的哪一层。
+参考[Pilot引擎运行时架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)，确定新功能应该属于引擎的哪一层。
 
 比如要优化json数据加载太慢的问题，则需要工具层加入资产序列化工具，将原始资产转换为二进制资产；资源层加入对应的从二进制资产加载以及反序列化构建对应数据对象功能。
 
@@ -183,7 +183,7 @@ namespace Pilot
     * `sky` 天空盒贴图
   * `world` 世界
 
-如[Pilot引擎架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构， 因此资产数据组织也是这样的层级关系。
+如[Pilot引擎运行时架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构， 因此资产数据组织也是这样的层级关系。
 
 `world` 目录下存放世界资产文件，世界资产文件引用下属关卡资产文件。
 
@@ -347,7 +347,7 @@ namespace Pilot
 
 } // namespace Pilot
 ```
-如Pilot引擎运行时架构文档所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构。因此引擎运行时主循环会 `tick` 当前世界，当前世界会 `tick` 该世界当前关卡，当前关卡会 `tick` 关卡中每个GO，每个GO会 `tick` 每个组件。组件基类 `Component` 中的 `tick` 函数即为GO `tick` 组件的入口。
+如[Pilot引擎运行时架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构。因此引擎运行时主循环会 `tick` 当前世界，当前世界会 `tick` 该世界当前关卡，当前关卡会 `tick` 关卡中每个GO，每个GO会 `tick` 每个组件。组件基类 `Component` 中的 `tick` 函数即为GO `tick` 组件的入口。
 
 同理，世界卸载时，会卸载所有关卡，销毁所有GO，销毁所有组件。组件基类 `Component` 的析构函数是虚函数，保证了析构时能够调用正确的子类析构函数。需要正确实现子类析构函数防止内存泄漏。
 
