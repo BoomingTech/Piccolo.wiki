@@ -276,52 +276,28 @@ AssetManager::getInstance().loadAsset(resource_url, resource);
 
 注意使用反射指针时，需要首先使用 `getTypeName()` 检查子类类型，然后静态转换为子类指针访问。建议维护一个运行时的枚举类型，避免每次使用字符串比较检查子类类型。另外，引擎中也不建议使用C++编译器提供的运行时类型推断（RTTI），性能比较低下。
 
-(需重构)
-目前Pilot引擎资产数据结构体没有统一生命周期管理，因此运行时 `tick` 中如果需要访问资产数据，建议在 `compoenent` 初始化时深度拷贝。同时，可以反射拷贝的资产数据结构，方便编辑器中对数据实时改动以及后续实现保存功能。
+目前Pilot引擎资产数据没有统一生命周期管理，因此运行时 `tick` 中如果需要访问资产数据，建议在 `compoenent` 初始化时深度拷贝。拷贝一份资产数据的好处是，可以反射拷贝的资产数据结构，方便编辑器中对数据实时改动以及后续实现保存功能。
 
-可参考 `camera_component.cpp` 中 `CameraComponent` 的构造函数中的拷贝。
-文件：`camera_component.cpp`
+可参考 `camera.cpp` 中 `CameraComponentRes` 的拷贝构造函数。析构函数中需要注意对应释放深度拷贝的内存。
+文件：`camera.cpp`
 ``` cpp
-CameraComponent::CameraComponent(const CameraComponentRes& camera_param, GObject* parent_object) :
-    Component {parent_object}, m_camera_param {camera_param}
+CameraComponentRes::CameraComponentRes(const CameraComponentRes& res)
 {
-    const std::string& camera_type_name = camera_param.m_parameter.getTypeName();
+    const std::string& camera_type_name = res.m_parameter.getTypeName();
     if (camera_type_name == "FirstPersonCameraParameter")
     {
-        m_camera_mode              = CameraMode::first_person;
-
-        // 拷贝 camera_param.m_parameter
-        m_camera_param.m_parameter = PILOT_REFLECTION_NEW(FirstPersonCameraParameter);
-        *static_cast<FirstPersonCameraParameter*>(m_camera_param.m_parameter) =
-            *static_cast<FirstPersonCameraParameter*>(camera_param.m_parameter.operator->());
-        // 拷贝结束
+    	m_parameter = PILOT_REFLECTION_NEW(FirstPersonCameraParameter);
+    	*static_cast<FirstPersonCameraParameter*>(m_parameter) =
+    		*static_cast<FirstPersonCameraParameter*>(res.m_parameter.getPtr());
     }
-
     ...
 }
-```
-或者 `motor_component.cpp` 中 `MotorComponent` 的构造函数中的拷贝。
-文件：`motor_component.cpp`
-``` cpp
-MotorComponent::MotorComponent(const MotorComponentRes& motor_param, GObject* parent_object) :
-    Component(parent_object), m_motor_res(motor_param)
+
+CameraComponentRes::~CameraComponentRes()
 {
-    if (motor_param.m_controller_config.getTypeName() == "PhysicsControllerConfig")
-    {
-        // 拷贝 motor_param.m_controller_config
-        auto controller_config                            = new PhysicsControllerConfig;
-        m_motor_res.m_controller_config.getPtrReference() = controller_config;
-        *controller_config = *static_cast<PhysicsControllerConfig*>(motor_param.m_controller_config.operator->());
-        // 拷贝结束
-
-        m_motor_res.m_controller_type = ControllerType::physics;
-        m_controller                  = new CharacterController(controller_config->m_capsule_shape);
-    }
-
-    ...
+    PILOT_REFLECTION_DELETE(m_parameter);
 }
 ```
-上面的例子有两种方式，第一种使用 `PILOT_REFLECTION_NEW` 直接构造反射指针，第二种先使用原生指针分配内存，再替换反射指针中的原生指针。 使用 `PILOT_REFLECTION_NEW` 比较简单，但是访问读取数据时需要静态转换为子类指针。使用原生指针访问数据方便，但是需要额外使用几个反射指针的接口。
 
 # C. 组件在引擎中注册
 每种组件需要在 `AssetManager::initialize()` 中注册，如下段代码实例。
