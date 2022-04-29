@@ -53,7 +53,7 @@ Pilot引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.co
 提供引擎功能模块。分为框架和子系统两部分。
 
 ## 框架 `framework`
-运行时功能核心框架。核心框架采用世界`world`-关卡`level`-游戏对象（以下简称GO）`object`-组件`component`的层级架构。
+运行时功能核心框架。核心框架采用世界 `world` -关卡 `level` -GO `object` -组件 `component` 的层级架构。
 
 世界管理器 `world_manager` 负责管理世界的加载、卸载、保存，和tick下属当前关卡。
 关卡 `level` 负责加载、卸载、保存关卡。同时关卡也管理下属GO的tick、创建和删除。

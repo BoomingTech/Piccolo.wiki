@@ -1,3 +1,4 @@
+[toc]
 # A. 前言
 
 参考运行时架构文档，确定新功能应该属于引擎的哪一层。
@@ -11,7 +12,7 @@
 # B. 组件资产数据
 ## 1. 定义数据结构
 
-组件数据结构是一个复合结构，代码中直接对应C++中的类/结构体。Pilot引擎中使用元数据系统 `meta` 的序列化/反序列化功能 `serializer` 实现数据的保存/读取。目前，序列化后的数据为JSON格式，因此元数据系统支持C++语言以下数据：
+资产数据结构是一个复合结构，代码中直接对应C++中的类/结构体。Pilot引擎中使用元数据系统 `meta` 的序列化/反序列化功能 `serializer` 实现数据的保存/读取。目前，序列化后的数据为JSON格式，因此元数据系统支持C++语言以下数据：
 * `bool`
 * `char`
 * `int`
@@ -22,7 +23,7 @@
 * `std::vector`
 * `struct`
 * `class`
-* `T*` (pointer)
+* `T*`
 
 定义Pilot资产数据结构声明的头文件都需要包含元数据系统头文件`runtime/core/meta/reflection/reflection.h`。
 
@@ -44,7 +45,7 @@ Pilot资产数据结构类使用元数据系统相关宏提供对应的序列化
 * `Enable` 表示将该属性加入白名单。
 * `Disable` 表示将该属性加入黑名单。
 
-数据结构定义直接编写class，可参考 `resource/res_type`下其他数据结构定义。下面以物理碰撞组件的 `rigid_body.h` 为例说明。
+数据结构定义直接编写class，可参考 `resource/res_type`下其他数据结构定义。建议组件运行时数据结构命名为XXXXComponent，对应组件资产数据结构命名为XXXXComponentRes。下面以物理碰撞组件的 `rigid_body.h` 为例说明。
 
 文件：`rigid_body.h`
 ``` cpp
@@ -183,9 +184,15 @@ namespace Pilot
     * `sky` 天空盒贴图
   * `world` 世界
 
-对于每个GO，对应的组件文件都在该GO分类文件夹下的 `components` 文件夹中，并按照组件类型分文件夹组织。由于GO上的组件定义通过文件路径引用，为了区分各组件类型，组件数据文件需要搭配配对应的组件说明文件。
+如Pilot引擎运行时架构文档所述，Pilot引擎运行时功能层核心框架采用世界`world`-关卡`level`-游戏对象（以下简称GO）`object`-组件`component`的层级架构， 因此资产数据组织也是这样的层次关系。
 
-如场景中墙体的GO资产文件 `asset\objects\environment\wall\wall.object.json` 中的物理碰撞组件，`asset/objects/environment/wall/components/rigid_body/wall.rigid_body.component.json`就是组件说明文件。`type_name` 为组件资产对应的组件运行时数据结构类型名，如 `*.rigid_body.component.json` 对应的组件运行时数据结构为 `RigidBodyComponent`。`component` 为实际的组件资产文件路径。
+`world`目录下存放世界资产文件，世界资产文件引用下属关卡资产文件。
+
+`level`目录下存放关卡资产文件，关卡资产文件引用下属GO定义资产文件以及关卡中该GO实例覆盖的组件资产（即允许关卡中的GO实例拥有和GO定义中不同的组件）。
+
+`objects`目录下存放GO定义资产文件，引用下属组件资产文件。对于每个GO定义资产文件，对应的组件资产文件都在该GO分类文件夹下的 `components` 文件夹中，并按照组件类型分文件夹组织。由于GO上的组件定义通过文件路径引用，为了区分各组件类型，组件数据文件需要搭配配对应的组件说明文件。
+
+如场景中墙体的GO定义资产文件 `asset\objects\environment\wall\wall.object.json` 中的物理碰撞组件，`asset/objects/environment/wall/components/rigid_body/wall.rigid_body.component.json`就是组件说明文件。`type_name` 为组件资产对应的组件运行时数据结构标识符，如 `*.rigid_body.component.json` 对应的组件运行时数据结构为 `RigidBodyComponent`。`component` 为实际的组件资产文件路径。
 
 文件：`wall.rigid_body.component.json`
 ``` json
@@ -201,13 +208,21 @@ namespace Pilot
 目前，Pilot还没有资源调节管线，因此需要手动填充资产数据。数据格式为标准JSON格式。
 
 下面继续以上文中物理碰撞组件为例，讲解组件资产中的数据组织。
+注意与上文 `rigid_body.h` 头文件中的对应。
+
 文件：`asset\objects\environment\wall\components\rigid_body\wall.rigid_body.json`
 ``` json
 {
+  // 碰撞几何形状数组 std::vector<RigidBodyShape> m_shapes;
+  // 数组数据类型
   "shapes": [
     {
+      // 变换 Transform m_local_transform;
+      // 复合数据类型
       "local_transform": {
         "position" : {
+          // 三维向量分量 float x;
+          // 基本数据类型
           "x": 0,
           "y": 0,
           "z": 3.5
@@ -219,6 +234,8 @@ namespace Pilot
           "z": 1
         }
       },
+      // 碰撞几何形状（多态） Reflection::ReflectionPtr<Geometry> m_geometry;
+      // 指针数据类型
       "geometry": {
         "$context":{
           "half_extents": {
@@ -235,14 +252,146 @@ namespace Pilot
   "actor_type": 1
 }
 ```
+JSON中每一项数据均为 `名称: 值` 对。JSON数据名称对应头文件中属性成员变量的标识符，JSON数据名称可以去掉 `m_` 前缀。
 
-## 3. 访问资产数据
+基本数据类型 `bool`、`char`、`int`、`unsigned int`、`float`、`double`、`std::string`，JSON数据值直接写字面量即可。
 
+数组数据类型 `std::vector` ，JSON数据值使用JSON数组`[... ， ...]`表示。
+
+复合数据类型 `struct`、`class`，JSON数据值使用复合JSON数据值`{... , ...}`表示。
+
+指针数据类型 原生指针`T*`、反射指针`Reflection::ReflectionPtr<T>`，JSON数据值使用复合数据值，并用约定名称值对格式，如上面例子中碰撞几何形状 `"geometry"`，该复合数据值有两条数据，名称为 `"$context"` 的数据值为实际数据值，名称为 `"$typeName"` 的数据值为实际子类指针数据类型标识符。
+
+## 3. 使用资产数据
+### a. 加载资产数据
+资产数据要在引擎中访问，首先需要加载资产文件。通过配置文件或者资产引用关系获取到资产相对路径之后，使用以下代码即可加载：
+``` cpp
+std::string resource_url;
+Resource resource;
+AssetManager::getInstance().loadAsset(resource_url, resource);
+```
+目前资产加载是同步加载，加载完成后引擎才会继续执行。
+
+### b. 访问资产数据
+资产数据加载后，即可按照C++中访问结构体的方式访问数据。
+
+注意反射指针的资产数据是基类的指针，访问时需要首先使用 `getTypeName()` 检查子类类型，然后静态转换为子类指针访问。建议维护一个运行时的枚举类型，避免每次使用字符串比较检查子类类型。引擎中不建议使用C++编译器提供的运行时类型推断（RTTI），性能比较低下。
+
+(需重构)
+目前Pilot引擎资产数据结构体没有统一生命周期管理，因此运行时 `tick` 中如果需要访问资产数据，建议在 `compoenent` 初始化时深度拷贝。同时，可以反射拷贝的资产数据结构，方便编辑器中对数据实时改动以及后续实现保存功能。
+
+可参考 `camera_component.cpp` 中 `CameraComponent` 的构造函数中的拷贝。
+文件：`camera_component.cpp`
+``` cpp
+CameraComponent::CameraComponent(const CameraComponentRes& camera_param, GObject* parent_object) :
+    Component {parent_object}, m_camera_param {camera_param}
+{
+    const std::string& camera_type_name = camera_param.m_parameter.getTypeName();
+    if (camera_type_name == "FirstPersonCameraParameter")
+    {
+        m_camera_mode              = CameraMode::first_person;
+
+        // 拷贝 camera_param.m_parameter
+        m_camera_param.m_parameter = PILOT_REFLECTION_NEW(FirstPersonCameraParameter);
+        *static_cast<FirstPersonCameraParameter*>(m_camera_param.m_parameter) =
+            *static_cast<FirstPersonCameraParameter*>(camera_param.m_parameter.operator->());
+        // 拷贝结束
+    }
+
+    ...
+}
+```
+或者 `motor_component.cpp` 中 `MotorComponent` 的构造函数中的拷贝。
+文件：`motor_component.cpp`
+``` cpp
+MotorComponent::MotorComponent(const MotorComponentRes& motor_param, GObject* parent_object) :
+    Component(parent_object), m_motor_res(motor_param)
+{
+    if (motor_param.m_controller_config.getTypeName() == "PhysicsControllerConfig")
+    {
+        // 拷贝 motor_param.m_controller_config
+        auto controller_config                            = new PhysicsControllerConfig;
+        m_motor_res.m_controller_config.getPtrReference() = controller_config;
+        *controller_config = *static_cast<PhysicsControllerConfig*>(motor_param.m_controller_config.operator->());
+        // 拷贝结束
+
+        m_motor_res.m_controller_type = ControllerType::physics;
+        m_controller                  = new CharacterController(controller_config->m_capsule_shape);
+    }
+
+    ...
+}
+```
+上面的例子有两种方式，第一种使用 `PILOT_REFLECTION_NEW` 直接构造反射指针，第二种先使用原生指针分配内存，再替换反射指针中的原生指针。 使用 `PILOT_REFLECTION_NEW` 比较简单，但是访问读取数据时需要静态转换为子类指针。使用原生指针访问数据方便，但是需要额外使用几个反射指针的接口。
 
 # C. 组件在引擎中注册
+每种组件需要在 `AssetManager::initialize()` 中注册，如下段代码实例。
+``` cpp
+void AssetManager::initialize()
+{
+    ...
+    REGISTER_COMPONENT(MeshComponent, MeshComponentRes, true);
+    REGISTER_COMPONENT(RigidBodyComponent, RigidBodyComponentRes, false);
+    ...
+}
+```
+`REGISTER_COMPONENT` 是一个宏函数，第一个参数是组件运行时数据结构标识符，第二个参数是组件资产数据结构，第三个 `bool` 值表示该组件在编辑器模式下是否执行 `tick` 逻辑，如例子中的网格组件即使在编辑器模式下也需要每帧向 `SceneManager` 提交最新的网格描述信息，否则在编辑器中无法变换物体的姿态。而物理碰撞组件则不需要在编辑器下每帧执行更新。
 
+# D. 组件实现
+## 1. 接口实现
+所有的组件运行时数据类型都应继承自 `Component` 类，定义如下段代码所示。
+文件：`component.h`
+``` cpp
+#pragma once
+#include "runtime/core/meta/reflection/reflection.h"
 
-# D. 组件tick逻辑
-访问其他component
-Editor逻辑
-帧buffer
+namespace Pilot
+{
+    class GObject;
+    // Component
+    REFLECTION_TYPE(Component)
+    CLASS(Component, WhiteListFields)
+    {
+        REFLECTION_BODY(Component)
+    protected:
+        GObject* m_parent_object;
+        bool     m_is_dirty {false};
+
+    public:
+        Component(GObject * object) : m_parent_object {object} {}
+        Component() {}
+        virtual ~Component() { m_parent_object = nullptr; }
+
+        void setParentObject(GObject * object) { m_parent_object = object; }
+
+        virtual void tick(float delta_time) {};
+
+        bool m_tick_in_editor_mode {false};
+    };
+
+} // namespace Pilot
+```
+如Pilot引擎运行时架构文档所述，Pilot引擎运行时功能层核心框架采用世界 `world` -关卡 `level` -GO `object` -组件 `component` 的层级架构。因此引擎运行时主循环会 `tick` 当前世界，当前世界会 `tick` 该世界当前关卡，当前关卡会 `tick` 关卡中每个GO，每个GO会 `tick` 每个组件。组件基类 `Component` 中的 `tick` 函数即为GO `tick` 组件的入口。
+
+同理，世界卸载时，会卸载所有关卡，销毁所有GO，销毁所有组件。组件基类 `Component` 的析构函数是虚函数，保证了析构时能够调用正确的子类析构函数。需要正确实现子类析构函数防止内存泄漏。
+
+## 2. 访问其他组件接口
+每个组件从基类都继承了父物体指针，通过父物体指针可以获取同物体其他组件的指针。Pilot引擎提供了两个宏函数 `tryGetComponent` 和 `tryGetComponentConst` 可分别获取组件的非常量和常量指针。示例代码片段如下所示：
+``` cpp
+// 获取TransformComponent的常量指针
+const TransformComponent* transform_component = m_parent_object->tryGetComponentConst(TransformComponent);
+
+// 获取RigidBodyComponent的非常量指针
+RigidBodyComponent* rigid_body_component = m_parent_object->tryGetComponent(RigidBodyComponent);
+```
+建议仅需读取数据时使用常量指针，需要改动数据时使用非常量指针，方便清晰看出组件之间的数据依赖关系。
+
+## 3. 编辑器逻辑
+如果组件在Editor模式下有特殊逻辑，可以通过包含 `runtime/engine.h` 引擎运行时全局头文件，使用其中的全局变量 `g_is_editor_mode` 判断当前是否处于编辑器模式下。
+
+## 4. 帧缓冲区
+因为Pilot引擎是单线程架构，GO以及组件tick存在先后关系，会出现组件 `tick` 时依赖其他组件获取的数据不一致的情况，如A、B、C三个组件依次 `tick`，同时A、C组件都依赖B，不做任何处理的情况下会出现A组件使用的B组件的数据是更新之前的，C组件使用的B组件数据是更新之后的，会引发逻辑bug。
+
+引擎中解决这个问题的方案是帧缓冲区，给B组件的数据提供两个缓冲区，每一帧计算时一个缓冲区作为当帧输入缓冲区，另一个缓冲区作为当帧输出缓冲区，保证所有依赖B组件的其他组件在这一帧获取的输入数据都是一样的。
+
+具体帧缓冲区的实现可以参考 `TransformComponent` 中的实现，此文档中不再赘述。
