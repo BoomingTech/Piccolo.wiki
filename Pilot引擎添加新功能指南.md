@@ -4,14 +4,14 @@
 
 比如要优化json数据加载太慢的问题，则需要工具层加入资产序列化工具，将原始资产转换为二进制资产；资源层加入对应的从二进制资产加载以及反序列化构建对应数据对象功能。
 
-功能层以下的新功能与通常的软件开发类似，开发流程不再赘述。
+功能层以外的新功能与通常的软件开发类似，开发流程不再赘述。
 
 接下来将详细按流程说明如何为Pilot引擎加入新的组件。
 
 # B. 组件资产数据
-## 1. 定义数据结构
+## 1. 定义资产数据结构
 
-资产数据结构是一个复合结构，代码中直接对应C++中的类/结构体。Pilot引擎中使用元数据系统 `meta` 的序列化/反序列化功能 `serializer` 实现数据的保存/读取。目前，序列化后的数据为JSON格式，因此元数据系统支持C++语言以下数据：
+资产数据结构是一个复合结构，代码中直接对应C++中的类/结构体。Pilot引擎中使用元数据系统 `meta` 的序列化/反序列化功能 `serializer` 实现数据的保存/读取。目前，序列化后的数据为JSON格式，元数据系统支持C++语言以下数据类型：
 * `bool`
 * `char`
 * `int`
@@ -24,9 +24,9 @@
 * `class`
 * `T*`
 
-定义Pilot资产数据结构声明的头文件都需要包含元数据系统头文件`runtime/core/meta/reflection/reflection.h`。
+定义资产数据结构声明的头文件都需要包含元数据系统头文件 `runtime/core/meta/reflection/reflection.h`。资产数据结构定义直接编写class，可参考 `resource/res_type`下其他数据结构定义。建议组件运行时数据结构命名为XXXXComponent，对应组件资产数据结构命名为XXXXComponentRes。
 
-Pilot资产数据结构类使用元数据系统相关宏提供对应的序列化、反序列化、反射功能。包括：
+资产数据结构使用元数据系统相关宏以提供对应的序列化、反序列化、反射功能。包括：
 * `REFLECTION_TYPE`
 * `CLASS` 
 * `REFLECTION_BODY`
@@ -34,17 +34,17 @@ Pilot资产数据结构类使用元数据系统相关宏提供对应的序列化
 
 这些宏具体实现原理以后会在元数据系统相关文档中解释。
 
+下面以物理碰撞组件的 `rigid_body.h` 为例说明这些宏的用法。
+
 `REFLECTION_TYPE` 和 `REFLECTION_BODY` 宏参数使用类名添加到对应位置即可。
 
-`CLASS`宏代替`class`关键字，原本的，逗号后面的参数表示哪些属性需要反射，其中：
+`CLASS` 宏代替原本的 `class` 关键字，逗号后面的参数表示哪些属性需要反射，其中：
 * `Fileds` 表示该类需要反射除黑名单的所有属性。
 * `WhiteListFields` 表示该类需要反射白名单指定的属性。
 
 `META`宏加在属性上方，括号中的参数表示该属性在反射时如何处理，其中：
 * `Enable` 表示将该属性加入白名单。
 * `Disable` 表示将该属性加入黑名单。
-
-数据结构定义直接编写class，可参考 `resource/res_type`下其他数据结构定义。建议组件运行时数据结构命名为XXXXComponent，对应组件资产数据结构命名为XXXXComponentRes。下面以物理碰撞组件的 `rigid_body.h` 为例说明。
 
 文件：`rigid_body.h`
 ``` cpp
@@ -150,11 +150,11 @@ namespace Pilot
 } // namespace Pilot
 ```
 
-`RigidBodyComponentRes` 是 `RigidBodyComponent` 对应的核心数据结构。使用了 `Fields` 参数表示反射该类的所有属性。其中 `m_shapes` 是 `RigidBodyShape` 类型的数组。
+`RigidBodyComponentRes` 是 `RigidBodyComponent` 对应的核心资产数据结构。使用了 `Fields` 参数表示反射该类的所有属性。其中 `m_shapes` 是 `RigidBodyShape` 类型的数组。
 
-`RigidBodyShape` 类型既作为资产数据结构，同时也作为运行时数据结构。因此，`RigidBodyShape` 除了作为数据的局部变换 `m_local_transform` 和碰撞几何形状 `m_geometry`两个属性之外，还有运行时的全局变换 `m_global_transform`、轴对齐包围盒 `m_bounding_box` 和形状类型的枚举类型 `m_type`。因此使用了 `WhiteListFields` 参数表示仅反射该类白名单中的属性。`META(Enable)` 将 `m_local_transform` 和 `m_geometry` 加入白名单。理论上形状类型的枚举类型 `m_type` 也应属于资产数据，但是因为目前元数据系统不支持枚举类型，只能在运行时中读取数据时设置。
+`RigidBodyShape` 类型既是资产数据结构，同时也是运行时数据结构。因此，`RigidBodyShape` 除了作为资产数据的局部变换 `m_local_transform` 和碰撞几何形状 `m_geometry`两个属性之外，还有作为运行时数据的全局变换 `m_global_transform`、轴对齐包围盒 `m_bounding_box` 和形状类型的枚举类型 `m_type`。因此使用了 `WhiteListFields` 参数表示仅反射该类白名单中的属性。`META(Enable)` 将 `m_local_transform` 和 `m_geometry` 加入白名单。理论上形状类型的枚举类型 `m_type` 也应属于资产数据，但是因为目前元数据系统不支持枚举类型，只能在运行时中读取数据时设置。
 
-碰撞几何形状 `m_geometry` 使用了反射指针 `Reflection::ReflectionPtr`，因为从 `rigid_body.h` 包含的 `basic_shape.h`中可以看出碰撞几何形状支持方盒、球体、胶囊体多种类型，这里需要 `Geometry` 的基类指针实现数据上的多态。`Box`、`Sphere`、`Capsule` 类展示了将子类的定义和元数据宏结合。
+碰撞几何形状 `m_geometry` 使用了反射指针 `Reflection::ReflectionPtr`。从 `rigid_body.h` 包含的 `basic_shape.h`中可以看出碰撞几何形状支持方盒、球体、胶囊体等多种类型，这里需要 `Geometry` 的基类指针实现数据上的多态。`Box`、`Sphere`、`Capsule` 类展示了如何使用元数据宏标注继承的子类。
 
 注意：反射指针`Reflection::ReflectionPtr`在 `new`/`delete` 时使用专用的宏`PILOT_REFLECTION_NEW`/`PILOT_REFLECTION_DELETE`。目前在serilizer读取数据时会自动调用`PILOT_REFLECTION_NEW`，使用反射指针的资产数据结构需要在析构函数中自行调用`PILOT_REFLECTION_DELETE`避免内存泄漏。
 
@@ -183,15 +183,15 @@ namespace Pilot
     * `sky` 天空盒贴图
   * `world` 世界
 
-如Pilot引擎运行时架构文档所述，Pilot引擎运行时功能层核心框架采用世界`world`-关卡`level`-游戏对象（以下简称GO）`object`-组件`component`的层级架构， 因此资产数据组织也是这样的层次关系。
+如Pilot引擎运行时架构文档所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构， 因此资产数据组织也是这样的层级关系。
 
-`world`目录下存放世界资产文件，世界资产文件引用下属关卡资产文件。
+`world` 目录下存放世界资产文件，世界资产文件引用下属关卡资产文件。
 
-`level`目录下存放关卡资产文件，关卡资产文件引用下属GO定义资产文件以及关卡中该GO实例覆盖的组件资产（即允许关卡中的GO实例拥有和GO定义中不同的组件）。
+`level` 目录下存放关卡资产文件，关卡资产文件引用下属GO定义资产文件以及关卡中该GO实例覆盖的组件资产（即允许关卡中的GO实例拥有和GO定义中不同的组件）。
 
-`objects`目录下存放GO定义资产文件，引用下属组件资产文件。对于每个GO定义资产文件，对应的组件资产文件都在该GO分类文件夹下的 `components` 文件夹中，并按照组件类型分文件夹组织。由于GO上的组件定义通过文件路径引用，为了区分各组件类型，组件数据文件需要搭配配对应的组件说明文件。
+`objects` 目录下存放GO定义资产文件，引用下属组件资产文件。对于每个GO定义资产文件，对应的组件资产文件都在该GO分类文件夹下的 `components` 文件夹中，并按照组件类型分文件夹组织。由于GO上的组件定义通过文件路径引用，为了区分各组件类型，组件数据文件需要搭配配对应的组件说明文件。
 
-如场景中墙体的GO定义资产文件 `asset\objects\environment\wall\wall.object.json` 中的物理碰撞组件，`asset/objects/environment/wall/components/rigid_body/wall.rigid_body.component.json`就是组件说明文件。`type_name` 为组件资产对应的组件运行时数据结构标识符，如 `*.rigid_body.component.json` 对应的组件运行时数据结构为 `RigidBodyComponent`。`component` 为实际的组件资产文件路径。
+如场景中墙体的GO定义资产文件 `asset\objects\environment\wall\wall.object.json` 中的物理碰撞组件，`asset/objects/environment/wall/components/rigid_body/wall.rigid_body.component.json`就是组件说明文件。`type_name` JSON数据值 为组件运行时数据结构标识符，如 `*.rigid_body.component.json` 对应的组件运行时数据结构为 `RigidBodyComponent`。`component` JSON数据值 为实际的组件资产文件路径。
 
 文件：`wall.rigid_body.component.json`
 ``` json
@@ -251,15 +251,15 @@ namespace Pilot
   "actor_type": 1
 }
 ```
-JSON中每一项数据均为 `名称: 值` 对。JSON数据名称对应头文件中属性成员变量的标识符，JSON数据名称可以去掉 `m_` 前缀。
+JSON中每一项数据均为 `名称: 值` 对。JSON数据名称对应头文件中属性成员变量的标识符，JSON数据名称可以去掉属性成员变量标识符中的 `m_` 前缀。
 
 基本数据类型 `bool`、`char`、`int`、`unsigned int`、`float`、`double`、`std::string`，JSON数据值直接写字面量即可。
 
-数组数据类型 `std::vector` ，JSON数据值使用JSON数组`[... ， ...]`表示。
+数组数据类型 `std::vector` ，JSON数据值使用JSON数组 `[... ， ...]` 表示。
 
-复合数据类型 `struct`、`class`，JSON数据值使用复合JSON数据值`{... , ...}`表示。
+复合数据类型 `struct` 和 `class`，JSON数据值使用复合JSON数据值 `{... , ...}` 表示。
 
-指针数据类型 原生指针`T*`、反射指针`Reflection::ReflectionPtr<T>`，JSON数据值使用复合数据值，并用约定名称值对格式，如上面例子中碰撞几何形状 `"geometry"`，该复合数据值有两条数据，名称为 `"$context"` 的数据值为实际数据值，名称为 `"$typeName"` 的数据值为实际子类指针数据类型标识符。
+指针数据类型原生指针 `T*` 和反射指针 `Reflection::ReflectionPtr<T>`，JSON数据值使用复合数据值，并用固定格式说明指针的数据类型。如上面例子中碰撞几何形状 `"geometry"`，该复合数据值有两条数据，名称为 `"$context"` 的数据值为实际数据值，名称为 `"$typeName"` 的数据值为子类指针数据类型标识符。
 
 ## 3. 使用资产数据
 ### a. 加载资产数据
@@ -269,12 +269,12 @@ std::string resource_url;
 Resource resource;
 AssetManager::getInstance().loadAsset(resource_url, resource);
 ```
-目前资产加载是同步加载，加载完成后引擎才会继续执行。
+目前资产加载仅支持同步加载，加载完成后引擎才会继续执行。
 
 ### b. 访问资产数据
 资产数据加载后，即可按照C++中访问结构体的方式访问数据。
 
-注意反射指针的资产数据是基类的指针，访问时需要首先使用 `getTypeName()` 检查子类类型，然后静态转换为子类指针访问。建议维护一个运行时的枚举类型，避免每次使用字符串比较检查子类类型。引擎中不建议使用C++编译器提供的运行时类型推断（RTTI），性能比较低下。
+注意使用反射指针时，需要首先使用 `getTypeName()` 检查子类类型，然后静态转换为子类指针访问。建议维护一个运行时的枚举类型，避免每次使用字符串比较检查子类类型。另外，引擎中也不建议使用C++编译器提供的运行时类型推断（RTTI），性能比较低下。
 
 (需重构)
 目前Pilot引擎资产数据结构体没有统一生命周期管理，因此运行时 `tick` 中如果需要访问资产数据，建议在 `compoenent` 初始化时深度拷贝。同时，可以反射拷贝的资产数据结构，方便编辑器中对数据实时改动以及后续实现保存功能。
@@ -328,13 +328,12 @@ MotorComponent::MotorComponent(const MotorComponentRes& motor_param, GObject* pa
 ``` cpp
 void AssetManager::initialize()
 {
-    ...
+    REGISTER_COMPONENT(AnimationComponent, AnimationComponentRes, false);
     REGISTER_COMPONENT(MeshComponent, MeshComponentRes, true);
-    REGISTER_COMPONENT(RigidBodyComponent, RigidBodyComponentRes, false);
     ...
 }
 ```
-`REGISTER_COMPONENT` 是一个宏函数，第一个参数是组件运行时数据结构标识符，第二个参数是组件资产数据结构，第三个 `bool` 值表示该组件在编辑器模式下是否执行 `tick` 逻辑，如例子中的网格组件即使在编辑器模式下也需要每帧向 `SceneManager` 提交最新的网格描述信息，否则在编辑器中无法变换物体的姿态。而物理碰撞组件则不需要在编辑器下每帧执行更新。
+`REGISTER_COMPONENT` 是一个宏函数，第一个参数是组件运行时数据结构标识符，第二个参数是组件核心资产数据结构，第三个 `bool` 值表示该组件在编辑器模式下是否执行 `tick` 逻辑，如例子中的网格组件即使在编辑器模式下也需要每帧向 `SceneManager` 提交最新的网格描述信息，否则在编辑器中无法变换物体的姿态。但是动画组件需要禁用编辑器下的 `tick` 计算，否则编辑器中的动画改变会影响拾取操作。
 
 # D. 组件实现
 ## 1. 接口实现
@@ -370,7 +369,7 @@ namespace Pilot
 
 } // namespace Pilot
 ```
-如Pilot引擎运行时架构文档所述，Pilot引擎运行时功能层核心框架采用世界 `world` -关卡 `level` -GO `object` -组件 `component` 的层级架构。因此引擎运行时主循环会 `tick` 当前世界，当前世界会 `tick` 该世界当前关卡，当前关卡会 `tick` 关卡中每个GO，每个GO会 `tick` 每个组件。组件基类 `Component` 中的 `tick` 函数即为GO `tick` 组件的入口。
+如Pilot引擎运行时架构文档所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构。因此引擎运行时主循环会 `tick` 当前世界，当前世界会 `tick` 该世界当前关卡，当前关卡会 `tick` 关卡中每个GO，每个GO会 `tick` 每个组件。组件基类 `Component` 中的 `tick` 函数即为GO `tick` 组件的入口。
 
 同理，世界卸载时，会卸载所有关卡，销毁所有GO，销毁所有组件。组件基类 `Component` 的析构函数是虚函数，保证了析构时能够调用正确的子类析构函数。需要正确实现子类析构函数防止内存泄漏。
 
@@ -386,11 +385,11 @@ RigidBodyComponent* rigid_body_component = m_parent_object->tryGetComponent(Rigi
 建议仅需读取数据时使用常量指针，需要改动数据时使用非常量指针，方便清晰看出组件之间的数据依赖关系。
 
 ## 3. 编辑器逻辑
-如果组件在Editor模式下有特殊逻辑，可以通过包含 `runtime/engine.h` 引擎运行时全局头文件，使用其中的全局变量 `g_is_editor_mode` 判断当前是否处于编辑器模式下。
+如果组件在编辑器模式下有特殊逻辑，可以通过包含 `runtime/engine.h` 引擎运行时全局头文件，使用其中的全局变量 `g_is_editor_mode` 判断当前帧是否处于编辑器模式下。
 
 ## 4. 帧缓冲区
-因为Pilot引擎是单线程架构，GO以及组件tick存在先后关系，会出现组件 `tick` 时依赖其他组件获取的数据不一致的情况，如A、B、C三个组件依次 `tick`，同时A、C组件都依赖B，不做任何处理的情况下会出现A组件使用的B组件的数据是更新之前的，C组件使用的B组件数据是更新之后的，会引发逻辑bug。
+因为Pilot引擎是单线程架构，GO以及组件tick存在先后关系，会出现组件 `tick` 时依赖其他组件获取的数据不一致的情况，如A、B、C三个组件依次 `tick`，同时A、C组件都依赖B，不做任何处理的情况下会出现A组件使用的B组件的数据是这一帧更新之前的，C组件使用的B组件数据是这一帧更新之后的，会引发逻辑bug。
 
-引擎中解决这个问题的方案是帧缓冲区，给B组件的数据提供两个缓冲区，每一帧计算时一个缓冲区作为当帧输入缓冲区，另一个缓冲区作为当帧输出缓冲区，保证所有依赖B组件的其他组件在这一帧获取的输入数据都是一样的。
+引擎中解决这个问题的方案是帧缓冲区，给B组件的数据提供两个缓冲区，每一帧计算时一个缓冲区作为当帧输入缓冲区，另一个缓冲区作为当帧输出缓冲区，以保证所有依赖B组件的其他组件在这一帧获取的输入数据都是一样的。B组件tick时交换两个缓冲区，并将上一帧的输入缓冲区复制进下一帧的输出缓冲区，以保证B组件在某一帧停止更新时，不会在下一帧跳回至上一帧的状态。
 
-具体帧缓冲区的实现可以参考 `TransformComponent` 中的实现，此文档中不再赘述。
+具体帧缓冲区的实现可以参考 `TransformComponent` 中的实现。
