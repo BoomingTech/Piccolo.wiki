@@ -15,6 +15,8 @@ Pilot引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.co
 目前包括：
 * 数学库 `math`
 * 元数据系统 `meta`
+  * 反射 `reflection`
+  * 序列化/反序列化 `serializer`
 * 日志系统 `log`
 * 单例模板 `public_singleton`
 * 色彩 `color`
@@ -64,7 +66,7 @@ Pilot引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.co
 * 相机 `camera`
 * 网格 `mesh`
 * 运动 `motor`
-* 刚体 `rigid_body`
+* 刚体 `rigidbody`
 * 变换 `transform`
 
 ## 子系统
@@ -74,7 +76,8 @@ Pilot引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.co
 * 动画 `animation`
 * 角色 `character`
 * 控制器 `controller`
+* 全局上下文 `global`
 * 输入 `input`
 * 物理 `physics`
 * 渲染 `render`
-* 场景 `scene`
+* UI `UI`

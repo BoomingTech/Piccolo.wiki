@@ -170,13 +170,13 @@ namespace Pilot
     * `_textures` 通用GO材质使用的贴图
     * `basic` 基本形状模型
     * `character` 机器人角色
-      * `components` 机器人角色的组件
+      * `components` 机器人角色组件相关的数据
     * `environment` 环境场景物体
       * `_textures` 环境场景物体材质使用的贴图
       * `fence` 场景最外圈围墙
-        * `components` 围墙物体的组件
+        * `components` 围墙物体组件相关的数据
       * `floor` 地板
-        * `components` 地板物体的组件
+        * `components` 地板物体组件相关的数据
       * ...
   * `texture` 不属于GO的纹理贴图
     * `default` 默认GO材质贴图
@@ -191,19 +191,77 @@ namespace Pilot
 
 `level` 目录下存放关卡资产文件，关卡资产文件引用下属GO定义资产文件以及关卡中该GO实例覆盖的组件资产（即允许关卡中的GO实例拥有和GO定义中不同的组件）。
 
-`objects` 目录下存放GO定义资产文件，引用下属组件资产文件。对于每个GO定义资产文件，对应的组件资产文件都在该GO分类文件夹下的 `components` 文件夹中，并按照组件类型分文件夹组织。由于GO上的组件定义通过文件路径引用，为了区分各组件类型，组件数据文件需要搭配配对应的组件说明文件。
+`objects` 目录下存放GO定义资产文件，GO定义资产文件中包括各组件的定义数据。组件引用的数据文件在该GO分类文件夹下的 `components` 文件夹中，并按照组件类型分文件夹组织。GO上的组件定义是多态的反射指针实现的，为了区分各组件类型，`$typeName` JSON数据值 为组件运行时数据结构标识符，`$context` JSON数据值中保存具体组件运行时数据。建议的范式是，运行时数据结构中有定义数据结构成员，将它标记为需要反射。
 
-如场景中墙体的GO定义资产文件 `asset\objects\environment\wall\wall.object.json` 中的物理碰撞组件，`asset/objects/environment/wall/components/rigid_body/wall.rigid_body.component.json`就是组件说明文件。`type_name` JSON数据值 为组件运行时数据结构标识符，如 `*.rigid_body.component.json` 对应的组件运行时数据结构为 `RigidBodyComponent`。`component` JSON数据值 为实际的组件资产文件路径。
+如对于碰撞体组件，首先碰撞体组件运行时数据结构中需要有组件定义数据结构成员。场景中墙体的GO定义资产文件 `asset/objects/environment/wall/wall.object.json` 中的物理碰撞组件。`$typeName` JSON数据值 为组件运行时数据结构标识符，如 物理碰撞组件 对应的组件运行时数据结构为 `RigidBodyComponent`。`$context` JSON数据值 为具体组件运行时数据的序列化数据。
 
-文件：`engine/asset/objects/environment/wall/components/rigid_body/wall.rigid_body.component.json`
+文件：`engine/source/runtime/function/framework/component/rigidbody/rigidbody_component.h`
+``` c++
+REFLECTION_TYPE(RigidBodyComponent) // 碰撞体组件运行时数据结构
+CLASS(RigidBodyComponent : public Component, WhiteListFields)
+{
+    REFLECTION_BODY(RigidBodyComponent)
+public:
+    RigidBodyComponent() = default;
+    ~RigidBodyComponent() override;
+
+    void postLoadResource(std::weak_ptr<GObject> parent_object) override;
+
+    void tick(float delta_time) override {}
+    void updateGlobalTransform(const Transform& transform);
+
+protected:
+    META(Enable)
+    RigidBodyComponentRes m_rigidbody_res; // 标记需要反射的碰撞体组件定义数据结构
+
+    PhysicsActor* m_physics_actor {nullptr};
+};
+```
+
+文件：`engine/asset/objects/environment/wall/wall.object.json`
 ``` json
 {
-  "type_name": "RigidBodyComponent",
-  "component": "asset/objects/environment/wall/components/rigid_body/wall.rigid_body.json"
+  "components": [
+    ...
+    {
+      "$typeName": "RigidBodyComponent",
+      "$context": {
+        "rigidbody_res": {
+          "actor_type": 1,
+          ...
+        }
+      }
+    }
+  ]
 }
 ```
 
 注意：资产中引用其他资产文件时，使用从 `asset` 目录开始的相对路径。
+
+如场景中墙体GO定义中的模型网格组件中引用的网格obj文件和材质资产。
+
+文件：`engine/asset/objects/environment/wall/wall.object.json`
+``` json
+{
+  "components": [
+    ...
+    {
+      "$typeName": "MeshComponent",
+      "$context": {
+        "mesh_res": {
+          "sub_meshes": [
+            {
+              "material": "asset/objects/environment/_material/gold.material.json",
+              "obj_file_ref": "asset/objects/environment/wall/components/mesh/wall.obj",
+              ...
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
+```
 
 ### b. 填充资产数据
 目前，Pilot还没有资源调节管线，因此需要手动填充资产数据。数据格式为标准JSON格式。
@@ -211,48 +269,60 @@ namespace Pilot
 下面继续以上文中物理碰撞组件为例，讲解组件资产中的数据组织。
 注意与上文 `rigid_body.h` 头文件中的对应。
 
-文件：`engine/asset/objects/environment/wall/components/rigid_body/wall.rigid_body.json`
+
+文件：`engine/asset/objects/environment/wall/wall.object.json`
 ``` json
 {
-  // 碰撞几何形状数组 std::vector<RigidBodyShape> m_shapes;
-  // 数组数据类型
-  "shapes": [
+  "components": [
+    ...
     {
-      // 变换 Transform m_local_transform;
-      // 复合数据类型
-      "local_transform": {
-        "position" : {
-          // 三维向量分量 float x;
-          // 基本数据类型
-          "x": 0,
-          "y": 0,
-          "z": 3.5
-        },
-        "rotate": {},
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
+      "$typeName": "RigidBodyComponent",
+      "$context": {
+        "rigidbody_res": {
+          "actor_type": 1,
+          "inverse_mass": 0,
+          // 碰撞几何形状数组 std::vector<RigidBodyShape> m_shapes;
+          // 数组数据类型
+          "shapes": [
+            {
+              // 碰撞几何形状（多态） Reflection::ReflectionPtr<Geometry> m_geometry;
+              // 指针数据类型
+              "geometry": {
+                "$context": {
+                  "half_extents": {
+                    "x": 0.15,
+                    "y": 5,
+                    "z": 3.5
+                  }
+                },
+                "$typeName": "Box"
+              },
+              // 变换 Transform m_local_transform;
+              // 复合数据类型
+              "local_transform": {
+                "position": {
+                  // 三维向量分量 float x;
+                  // 基本数据类型
+                  "x": 0,
+                  "y": 0,
+                  "z": 3.5
+                },
+                "rotate": {},
+                "scale": {
+                  "x": 1,
+                  "y": 1,
+                  "z": 1
+                }
+              }
+            }
+          ]
         }
-      },
-      // 碰撞几何形状（多态） Reflection::ReflectionPtr<Geometry> m_geometry;
-      // 指针数据类型
-      "geometry": {
-        "$context":{
-          "half_extents": {
-            "x": 0.15,
-            "y": 5,
-            "z": 3.5
-          }
-        },
-        "$typeName": "Box"
       }
     }
-  ],
-  "inverse_mass": 0,
-  "actor_type": 1
+  ]
 }
 ```
+
 JSON中每一项数据均为 `名称: 值` 对。JSON数据名称对应头文件中属性成员变量的标识符，JSON数据名称可以去掉属性成员变量标识符中的 `m_` 前缀。
 
 基本数据类型 `bool`、`char`、`int`、`unsigned int`、`float`、`double`、`std::string`，JSON数据值直接写字面量即可。
@@ -266,11 +336,15 @@ JSON中每一项数据均为 `名称: 值` 对。JSON数据名称对应头文件
 ## 3. 使用资产数据
 ### a. 加载资产数据
 资产数据要在引擎中访问，首先需要加载资产文件。通过配置文件或者资产引用关系获取到资产相对路径之后，使用以下代码即可加载：
+
 ``` cpp
 std::string resource_url;
 Resource resource;
-AssetManager::getInstance().loadAsset(resource_url, resource);
+g_runtime_global_context.m_asset_manager->loadAsset(resource_url, resource);
 ```
+
+GO定义中的数据已经统一处理，不需要再额外处理加载逻辑。
+
 目前资产加载仅支持同步加载，加载完成后引擎才会继续执行。
 
 ### b. 访问资产数据
@@ -278,45 +352,54 @@ AssetManager::getInstance().loadAsset(resource_url, resource);
 
 注意使用反射指针时，需要首先使用 `getTypeName()` 检查子类类型，然后静态转换为子类指针访问。建议维护一个运行时的枚举类型，避免每次使用字符串比较检查子类类型。另外，引擎中也不建议使用C++编译器提供的运行时类型推断（RTTI），性能比较低下。
 
-目前Pilot引擎资产数据没有统一生命周期管理，因此运行时 `tick` 中如果需要访问资产数据，建议在 `component` 初始化时深度拷贝。拷贝一份资产数据的好处是，可以反射拷贝的资产数据结构，方便编辑器中对数据实时改动以及后续实现保存功能。对应地，析构函数中需要注意对应释放深度拷贝的内存。
+目前Pilot引擎资产数据在加载关卡时统一加载，元数据系统反序列化时会为反射指针自动分配空间；对应地，资产定义数据结构析构函数中需要注意对应释放内存。如果加载的数据需要一些后处理，如根据数据初始化enum属性，处理特定逻辑等，需要实现组件运行时数据结构的 `postLoadResource` 函数。
 
-可参考 `motor.cpp` 中 `MotorComponentRes` 的拷贝构造函数和析构函数。
+例子见 `engine/source/runtime/resource/res_type/components/motor.cpp` 中 `MotorComponentRes` 的析构函数 和 `engine/source/runtime/function/framework/component/motor/motor_component.cpp` 中 `MotorComponent` 的 `postLoadResource` 函数。
 
-文件：`engine/source/runtime/resource/res_type/components/motor.cpp`
+文件：`engine/source/runtime/function/framework/component/motor/motor_component.cpp`
 ``` cpp
-MotorComponentRes::MotorComponentRes(const MotorComponentRes& res) :
-    m_move_speed(res.m_move_speed), m_jump_height(res.m_jump_height),
-    m_max_move_speed_ratio(res.m_max_move_speed_ratio), m_max_sprint_speed_ratio(res.m_max_sprint_speed_ratio),
-    m_move_acceleration(res.m_move_acceleration), m_sprint_acceleration(res.m_sprint_acceleration)
+void MotorComponent::postLoadResource(std::weak_ptr<GObject> parent_object)
 {
-    if (res.m_controller_config.getTypeName() == "PhysicsControllerConfig")
-    {
-        m_controller_config = PILOT_REFLECTION_NEW(PhysicsControllerConfig);
-        PILOT_REFLECTION_DEEP_COPY(PhysicsControllerConfig, m_controller_config, res.m_controller_config);
+    m_parent_object = parent_object;
 
+    if (m_motor_res.m_controller_config.getTypeName() == "PhysicsControllerConfig")
+    {
+        // Motor使用PhysicsController，设置 m_controller_type 的 enum 为 ControllerType::physics
         m_controller_type = ControllerType::physics;
+        PhysicsControllerConfig* controller_config =
+            static_cast<PhysicsControllerConfig*>(m_motor_res.m_controller_config);
+        m_controller = new CharacterController(controller_config->m_capsule_shape);
     }
-    else if (res.m_controller_config != nullptr)
+    else if (m_motor_res.m_controller_config != nullptr)
     {
         m_controller_type = ControllerType::invalid;
         LOG_ERROR("invalid controller type, not able to move");
     }
-}
 
-MotorComponentRes::~MotorComponentRes() { PILOT_REFLECTION_DELETE(m_controller_config); }
-```
-
-# C. 组件在引擎中注册
-每种组件需要在 `AssetManager::initialize()` 中注册，如下段代码实例。
-``` cpp
-void AssetManager::initialize()
-{
-    REGISTER_COMPONENT(AnimationComponent, AnimationComponentRes, false);
-    REGISTER_COMPONENT(MeshComponent, MeshComponentRes, true);
     ...
 }
 ```
-`REGISTER_COMPONENT` 是一个宏函数，第一个参数是组件运行时数据结构标识符，第二个参数是组件核心资产数据结构，第三个 `bool` 值表示该组件在编辑器模式下是否执行 `tick` 逻辑，如例子中的网格组件即使在编辑器模式下也需要每帧向 `SceneManager` 提交最新的网格描述信息，否则在编辑器中无法变换物体的姿态。但是动画组件需要禁用编辑器下的 `tick` 计算，否则编辑器中的动画改变会影响拾取操作。
+
+文件：`engine/source/runtime/resource/res_type/components/motor.cpp`
+``` cpp
+MotorComponentRes::~MotorComponentRes()
+{
+    PILOT_REFLECTION_DELETE(m_controller_config);
+}
+```
+
+# C. 组件在引擎中注册
+编辑器模式下执行 `tick` 逻辑的组件需要在 `PilotEditor::PilotEditor()` 中注册，如下段代码实例。
+
+``` cpp
+PilotEditor::PilotEditor()
+{
+    registerEdtorTickComponent("TransformComponent");
+    registerEdtorTickComponent("MeshComponent");
+}
+```
+
+如例子中的网格组件即使在编辑器模式下也需要每帧向 `SceneManager` 提交最新的网格描述信息，否则在编辑器中无法变换物体的姿态。但是动画组件需要禁用编辑器下的 `tick` 计算，否则编辑器中的动画改变会影响拾取操作。
 
 # D. 组件实现
 ## 1. 接口实现
@@ -336,36 +419,46 @@ namespace Pilot
     {
         REFLECTION_BODY(Component)
     protected:
-        GObject* m_parent_object;
-        bool     m_is_dirty {false};
+        std::weak_ptr<GObject> m_parent_object;
+        bool                   m_is_dirty {false};
 
     public:
-        Component(GObject * object) : m_parent_object {object} {}
-        Component() {}
-        virtual ~Component() { m_parent_object = nullptr; }
+        Component() = default;
+        virtual ~Component() {}
 
-        void setParentObject(GObject * object) { m_parent_object = object; }
+        // Instantiating the component after definition loaded
+        virtual void postLoadResource(std::weak_ptr<GObject> parent_object) { m_parent_object = parent_object;}
 
         virtual void tick(float delta_time) {};
+
+        bool isDirty() const { return m_is_dirty; }
+
+        void setDirtyFlag(bool is_dirty) { m_is_dirty = is_dirty; }
 
         bool m_tick_in_editor_mode {false};
     };
 
 } // namespace Pilot
 ```
+
 如[Pilot引擎运行时架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构。因此引擎运行时主循环会 `tick` 当前世界，当前世界会 `tick` 该世界当前关卡，当前关卡会 `tick` 关卡中每个GO，每个GO会 `tick` 每个组件。组件基类 `Component` 中的 `tick` 函数即为GO `tick` 组件的入口。
 
 同理，世界卸载时，会卸载所有关卡，销毁所有GO，销毁所有组件。组件基类 `Component` 的析构函数是虚函数，保证了析构时能够调用正确的子类析构函数。需要正确实现子类析构函数防止内存泄漏。
 
 ## 2. 访问其他组件接口
 每个组件从基类都继承了父物体指针，通过父物体指针可以获取同物体其他组件的指针。Pilot引擎提供了两个宏函数 `tryGetComponent` 和 `tryGetComponentConst` 可分别获取组件的非常量和常量指针。示例代码片段如下所示：
-``` cpp
-// 获取TransformComponent的常量指针
-const TransformComponent* transform_component = m_parent_object->tryGetComponentConst(TransformComponent);
 
-// 获取RigidBodyComponent的非常量指针
-RigidBodyComponent* rigid_body_component = m_parent_object->tryGetComponent(RigidBodyComponent);
+``` cpp
+// 获取AnimationComponent的常量指针
+if (!m_parent_object.lock()) return;
+
+const AnimationComponent* animation_component = m_parent_object.lock()->tryGetComponentConst(AnimationComponent);
+
+// 获取TransformComponent的非常量指针
+if (!m_parent_object.lock()) return;
+TransformComponent* transform_component = m_parent_object.lock()->tryGetComponent(TransformComponent);
 ```
+
 建议仅需读取数据时使用常量指针，需要改动数据时使用非常量指针，方便清晰看出组件之间的数据依赖关系。
 
 ## 3. 编辑器逻辑
