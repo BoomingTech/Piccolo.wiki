@@ -1,17 +1,17 @@
 # A. 前言
 
-参考[Pilot引擎运行时架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)，确定新功能应该属于引擎的哪一层。
+参考[Piccolo引擎运行时架构文档](https://github.com/BoomingTech/Piccolo/wiki/Piccolo%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)，确定新功能应该属于引擎的哪一层。
 
 比如要优化json数据加载太慢的问题，则需要工具层加入资产序列化工具，将原始资产转换为二进制资产；资源层加入对应的从二进制资产加载以及反序列化构建对应数据对象功能。
 
 功能层以外的新功能与通常的软件开发类似，开发流程不再赘述。
 
-接下来将详细按流程说明如何为Pilot引擎加入新的组件。
+接下来将详细按流程说明如何为Piccolo引擎加入新的组件。
 
 # B. 组件资产数据
 ## 1. 定义资产数据结构
 
-资产数据结构是一个复合结构，代码中直接对应C++中的类/结构体。Pilot引擎中使用元数据系统 `meta` 的序列化/反序列化功能 `serializer` 实现数据的保存/读取。目前，序列化后的数据为JSON格式，元数据系统支持C++语言以下数据类型：
+资产数据结构是一个复合结构，代码中直接对应C++中的类/结构体。Piccolo引擎中使用元数据系统 `meta` 的序列化/反序列化功能 `serializer` 实现数据的保存/读取。目前，序列化后的数据为JSON格式，元数据系统支持C++语言以下数据类型：
 * `bool`
 * `char`
 * `int`
@@ -56,7 +56,7 @@
 #include "runtime/core/math/transform.h"
 #include "runtime/core/meta/reflection/reflection.h"
 
-namespace Pilot
+namespace Piccolo
 {
     enum class RigidBodyShapeType : unsigned char
     {
@@ -98,7 +98,7 @@ namespace Pilot
         float                       m_inverse_mass;
         int                         m_actor_type;
     };
-} // namespace Pilot
+} // namespace Piccolo
 ```
 
 文件：`engine/source/runtime/resource/res_type/data/basic_shape.h`
@@ -107,7 +107,7 @@ namespace Pilot
 #include "runtime/core/math/vector3.h"
 #include "runtime/core/meta/reflection/reflection.h"
 
-namespace Pilot
+namespace Piccolo
 {
     REFLECTION_TYPE(Geometry)
     CLASS(Geometry, Fields)
@@ -149,7 +149,7 @@ namespace Pilot
         float m_radius {0.3f};
         float m_half_height {0.7f};
     };
-} // namespace Pilot
+} // namespace Piccolo
 ```
 
 `RigidBodyComponentRes` 是 `RigidBodyComponent` 对应的核心资产数据结构。使用了 `Fields` 参数表示反射该类的所有属性。其中 `m_shapes` 是 `RigidBodyShape` 类型的数组。
@@ -158,7 +158,7 @@ namespace Pilot
 
 碰撞几何形状 `m_geometry` 使用了反射指针 `Reflection::ReflectionPtr`。从 `rigid_body.h` 包含的 `basic_shape.h`中可以看出碰撞几何形状支持方盒、球体、胶囊体等多种类型，这里需要 `Geometry` 的基类指针实现数据上的多态。`Box`、`Sphere`、`Capsule` 类展示了如何使用元数据宏标注继承的子类。
 
-注意：反射指针`Reflection::ReflectionPtr`在 `new`/`delete` 时使用专用的宏`PILOT_REFLECTION_NEW`/`PILOT_REFLECTION_DELETE`。目前在serilizer读取数据时会自动调用`PILOT_REFLECTION_NEW`，使用反射指针的资产数据结构需要在析构函数中自行调用`PILOT_REFLECTION_DELETE`避免内存泄漏。
+注意：反射指针`Reflection::ReflectionPtr`在 `new`/`delete` 时使用专用的宏`PICCOLO_REFLECTION_NEW`/`PICCOLO_REFLECTION_DELETE`。目前在serilizer读取数据时会自动调用`PICCOLO_REFLECTION_NEW`，使用反射指针的资产数据结构需要在析构函数中自行调用`PICCOLO_REFLECTION_DELETE`避免内存泄漏。
 
 ## 2. “生产”资产数据
 ### a. 资产数据的组织
@@ -185,7 +185,7 @@ namespace Pilot
     * `sky` 天空盒贴图
   * `world` 世界
 
-如[Pilot引擎运行时架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构， 因此资产数据组织也是这样的层级关系。
+如[Piccolo引擎运行时架构文档](https://github.com/BoomingTech/Piccolo/wiki/Piccolo%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)所述，Piccolo引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构， 因此资产数据组织也是这样的层级关系。
 
 `world` 目录下存放世界资产文件，世界资产文件引用下属关卡资产文件。
 
@@ -264,7 +264,7 @@ protected:
 ```
 
 ### b. 填充资产数据
-目前，Pilot还没有资源调节管线，因此需要手动填充资产数据。数据格式为标准JSON格式。
+目前，Piccolo还没有资源调节管线，因此需要手动填充资产数据。数据格式为标准JSON格式。
 
 下面继续以上文中物理碰撞组件为例，讲解组件资产中的数据组织。
 注意与上文 `rigid_body.h` 头文件中的对应。
@@ -352,7 +352,7 @@ GO定义中的数据已经统一处理，不需要再额外处理加载逻辑。
 
 注意使用反射指针时，需要首先使用 `getTypeName()` 检查子类类型，然后静态转换为子类指针访问。建议维护一个运行时的枚举类型，避免每次使用字符串比较检查子类类型。另外，引擎中也不建议使用C++编译器提供的运行时类型推断（RTTI），性能比较低下。
 
-目前Pilot引擎资产数据在加载关卡时统一加载，元数据系统反序列化时会为反射指针自动分配空间；对应地，资产定义数据结构析构函数中需要注意对应释放内存。如果加载的数据需要一些后处理，如根据数据初始化enum属性，处理特定逻辑等，需要实现组件运行时数据结构的 `postLoadResource` 函数。
+目前Piccolo引擎资产数据在加载关卡时统一加载，元数据系统反序列化时会为反射指针自动分配空间；对应地，资产定义数据结构析构函数中需要注意对应释放内存。如果加载的数据需要一些后处理，如根据数据初始化enum属性，处理特定逻辑等，需要实现组件运行时数据结构的 `postLoadResource` 函数。
 
 例子见 `engine/source/runtime/resource/res_type/components/motor.cpp` 中 `MotorComponentRes` 的析构函数 和 `engine/source/runtime/function/framework/component/motor/motor_component.cpp` 中 `MotorComponent` 的 `postLoadResource` 函数。
 
@@ -384,15 +384,15 @@ void MotorComponent::postLoadResource(std::weak_ptr<GObject> parent_object)
 ``` cpp
 MotorComponentRes::~MotorComponentRes()
 {
-    PILOT_REFLECTION_DELETE(m_controller_config);
+    PICCOLO_REFLECTION_DELETE(m_controller_config);
 }
 ```
 
 # C. 组件在引擎中注册
-编辑器模式下执行 `tick` 逻辑的组件需要在 `PilotEditor::PilotEditor()` 中注册，如下段代码实例。
+编辑器模式下执行 `tick` 逻辑的组件需要在 `PiccoloEditor::PiccoloEditor()` 中注册，如下段代码实例。
 
 ``` cpp
-PilotEditor::PilotEditor()
+PiccoloEditor::PiccoloEditor()
 {
     registerEdtorTickComponent("TransformComponent");
     registerEdtorTickComponent("MeshComponent");
@@ -410,7 +410,7 @@ PilotEditor::PilotEditor()
 #pragma once
 #include "runtime/core/meta/reflection/reflection.h"
 
-namespace Pilot
+namespace Piccolo
 {
     class GObject;
     // Component
@@ -438,15 +438,15 @@ namespace Pilot
         bool m_tick_in_editor_mode {false};
     };
 
-} // namespace Pilot
+} // namespace Piccolo
 ```
 
-如[Pilot引擎运行时架构文档](https://github.com/BoomingTech/Pilot/wiki/Pilot%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)所述，Pilot引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构。因此引擎运行时主循环会 `tick` 当前世界，当前世界会 `tick` 该世界当前关卡，当前关卡会 `tick` 关卡中每个GO，每个GO会 `tick` 每个组件。组件基类 `Component` 中的 `tick` 函数即为GO `tick` 组件的入口。
+如[Piccolo引擎运行时架构文档](https://github.com/BoomingTech/Piccolo/wiki/Piccolo%E5%BC%95%E6%93%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%9E%B6%E6%9E%84)所述，Piccolo引擎运行时功能层核心框架采用世界 `world` -- 关卡 `level` -- GO `object` -- 组件 `component` 的层级架构。因此引擎运行时主循环会 `tick` 当前世界，当前世界会 `tick` 该世界当前关卡，当前关卡会 `tick` 关卡中每个GO，每个GO会 `tick` 每个组件。组件基类 `Component` 中的 `tick` 函数即为GO `tick` 组件的入口。
 
 同理，世界卸载时，会卸载所有关卡，销毁所有GO，销毁所有组件。组件基类 `Component` 的析构函数是虚函数，保证了析构时能够调用正确的子类析构函数。需要正确实现子类析构函数防止内存泄漏。
 
 ## 2. 访问其他组件接口
-每个组件从基类都继承了父物体指针，通过父物体指针可以获取同物体其他组件的指针。Pilot引擎提供了两个宏函数 `tryGetComponent` 和 `tryGetComponentConst` 可分别获取组件的非常量和常量指针。示例代码片段如下所示：
+每个组件从基类都继承了父物体指针，通过父物体指针可以获取同物体其他组件的指针。Piccolo引擎提供了两个宏函数 `tryGetComponent` 和 `tryGetComponentConst` 可分别获取组件的非常量和常量指针。示例代码片段如下所示：
 
 ``` cpp
 // 获取AnimationComponent的常量指针
@@ -465,7 +465,7 @@ TransformComponent* transform_component = m_parent_object.lock()->tryGetComponen
 如果组件在编辑器模式下有特殊逻辑，可以通过包含 `runtime/engine.h` 引擎运行时全局头文件，使用其中的全局变量 `g_is_editor_mode` 判断当前帧是否处于编辑器模式下。
 
 ## 4. 帧缓冲区
-因为Pilot引擎是单线程架构，GO以及组件tick存在先后关系，会出现组件 `tick` 时依赖其他组件获取的数据不一致的情况，如A、B、C三个组件依次 `tick`，同时A、C组件都依赖B，不做任何处理的情况下会出现A组件使用的B组件的数据是这一帧更新之前的，C组件使用的B组件数据是这一帧更新之后的，会引发逻辑bug。
+因为Piccolo引擎是单线程架构，GO以及组件tick存在先后关系，会出现组件 `tick` 时依赖其他组件获取的数据不一致的情况，如A、B、C三个组件依次 `tick`，同时A、C组件都依赖B，不做任何处理的情况下会出现A组件使用的B组件的数据是这一帧更新之前的，C组件使用的B组件数据是这一帧更新之后的，会引发逻辑bug。
 
 引擎中解决这个问题的方案是帧缓冲区，给B组件的数据提供两个缓冲区，每一帧计算时一个缓冲区作为当帧输入缓冲区，另一个缓冲区作为当帧输出缓冲区，以保证所有依赖B组件的其他组件在这一帧获取的输入数据都是一样的。B组件tick时交换两个缓冲区，并将上一帧的输入缓冲区复制进下一帧的输出缓冲区，以保证B组件在某一帧停止更新时，不会在下一帧跳回至上一帧的状态。
 

@@ -1,4 +1,4 @@
-Pilot引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.com/)中的分层架构。
+Piccolo引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.com/)中的分层架构。
 
 对应分为平台层`platform`、核心层`core`、资源层`resource`、功能层`function`。
 
