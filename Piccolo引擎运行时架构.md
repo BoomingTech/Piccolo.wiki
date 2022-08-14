@@ -13,13 +13,13 @@ Piccolo引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.
 提供软件系统常用模块。
 
 目前包括：
+* 基础库 `base` （宏、哈希）
+* 色彩 `color`
 * 数学库 `math`
 * 元数据系统 `meta`
   * 反射 `reflection`
   * 序列化/反序列化 `serializer`
 * 日志系统 `log`
-* 单例模板 `public_singleton`
-* 色彩 `color`
 
 # 资源层 `resource`
 提供资源相关的功能。
@@ -50,6 +50,8 @@ Piccolo引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.
     * 网格数据 `mesh_data`
     * 骨骼 `skeleton_data`
     * 骨骼掩膜 `skeleton_mask`
+  * 全局数据 `global`
+    * 渲染全局参数 `global_rendering`
 
 # 功能层 `function`
 提供引擎功能模块。分为框架和子系统两部分。
