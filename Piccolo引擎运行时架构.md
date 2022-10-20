@@ -1,6 +1,6 @@
 Piccolo引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.com/)中的分层架构。
 
-对应分为平台层`platform`、核心层`core`、资源层`resource`、功能层`function`。
+对应分为平台层 `platform` 、核心层 `core` 、资源层 `resource` 、功能层 `function` 。
 
 # 平台层 `platform`
 提供操作系统/平台相关的底层功能。
@@ -22,13 +22,14 @@ Piccolo引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.
 * 日志系统 `log`
 
 # 资源层 `resource`
-提供资源相关的功能。
+提供资产加载、保存功能，资产的结构化数据定义和相关路径配置等。
 
 目前包括：
 * 资产系统 `asset_manager`
 * 配置系统 `config_manager`
 * 结构化数据定义 `res_type`
   * 全局数据 `global`
+    * 全局粒子设置 `global_particle`
     * 全局渲染配置 `global_rendering`
   * 通用数据 `common`
     * 世界 `world`
@@ -37,6 +38,7 @@ Piccolo引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.
   * 组件数据 `components`
     * 动画 `animation`
     * 相机 `camera`
+    * 粒子发射器 `emitter`
     * 网格 `mesh`
     * 运动 `motor`
     * 刚体 `rigid_body`
@@ -50,8 +52,6 @@ Piccolo引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.
     * 网格数据 `mesh_data`
     * 骨骼 `skeleton_data`
     * 骨骼掩膜 `skeleton_mask`
-  * 全局数据 `global`
-    * 渲染全局参数 `global_rendering`
 
 # 功能层 `function`
 提供引擎功能模块。分为框架和子系统两部分。
@@ -61,18 +61,19 @@ Piccolo引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.
 
 世界管理器 `world_manager` 负责管理世界的加载、卸载、保存，和tick下属当前关卡。
 关卡 `level` 负责加载、卸载、保存关卡。同时关卡也管理下属GO的tick、创建和删除。
-游戏对象 `object` 负责加载、保存GO。同时关卡也管理下属组件。
+游戏对象 `object` 负责加载、保存GO。同时GO也管理下属组件。
 
-组件全都继承自目前组件包括：
+组件全都继承自 `component.h` 中的 `Component` 类，目前组件包括：
 * 动画 `animation`
 * 相机 `camera`
 * 网格 `mesh`
 * 运动 `motor`
+* 粒子 `particle`
 * 刚体 `rigidbody`
 * 变换 `transform`
 
 ## 子系统
-`function`文件夹中`framework`文件夹之外所有部分。在具体GO组件的功能之外，运行时功能层其他子系统。
+`function` 文件夹中 `framework` 文件夹之外所有部分。在具体GO组件的功能之外，运行时功能层其他子系统。
 
 目前包括：
 * 动画 `animation`
@@ -80,6 +81,7 @@ Piccolo引擎运行时架构采用[GAMES104课程](https://games104.boomingtech.
 * 控制器 `controller`
 * 全局上下文 `global`
 * 输入 `input`
+* 粒子 `particle`
 * 物理 `physics`
 * 渲染 `render`
-* UI `UI`
+* UI `ui`
